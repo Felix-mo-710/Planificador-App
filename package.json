@@ -1,0 +1,22 @@
+{
+  "name": "taskmind",
+  "version": "1.0.0",
+  "description": "TaskMind - Planificador inteligente con IA",
+  "main": "index.html",
+  "scripts": {
+    "build": "cp -r . www 2>/dev/null; mkdir -p www; cp index.html www/; cp manifest.json www/; cp sw.js www/; cp -r icons www/ 2>/dev/null; echo 'Build done'",
+    "cap:sync": "npx cap sync",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/local-notifications": "^6.0.0",
+    "@capacitor/push-notifications": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0",
+    "@capacitor/splash-screen": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}

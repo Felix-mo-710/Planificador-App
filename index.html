@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+<meta name="theme-color" content="#ff6a00"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="TaskMind"/>
+<title>TaskMind</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0a08;--bg2:#111110;--bg3:#1a1916;--bg4:#222220;--bg5:#2a2926;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);--border3:rgba(255,106,0,0.25);
+  --text:#f0ede8;--text2:#9a9690;--text3:#5a5752;
+  --accent:#ff6a00;--accent2:#e05500;--accentbg:rgba(255,106,0,0.09);--accentbg2:rgba(255,106,0,0.17);
+  --green:#3ecf8e;--red:#f05a5a;--blue:#4da6ff;
+  --r:8px;--rlg:12px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden;font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);}
+
+/* ── LOGIN SCREEN ── */
+#login-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100vh;background:var(--bg);padding:32px;
+}
+.login-logo{width:72px;height:72px;background:var(--accent);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;color:#fff;box-shadow:0 0 40px rgba(255,106,0,.4);margin-bottom:24px;}
+.login-title{font-size:28px;font-weight:700;letter-spacing:-.5px;margin-bottom:8px;}
+.login-sub{font-size:14px;color:var(--text3);margin-bottom:48px;text-align:center;line-height:1.6;}
+.login-btn{
+  display:flex;align-items:center;gap:12px;
+  background:#fff;color:#1a1a1a;border:none;border-radius:12px;
+  padding:14px 24px;font-size:15px;font-weight:600;cursor:pointer;
+  font-family:'Syne',sans-serif;transition:all .2s;width:100%;max-width:320px;justify-content:center;
+  box-shadow:0 4px 20px rgba(0,0,0,.3);
+}
+.login-btn:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(0,0,0,.4);}
+.login-btn:active{transform:translateY(0);}
+.google-icon{width:20px;height:20px;}
+.login-note{font-size:11px;color:var(--text3);margin-top:24px;text-align:center;line-height:1.6;}
+
+/* ── APP ── */
+#app{display:none;flex-direction:column;height:100vh;overflow:hidden;padding-top:var(--safe-top);}
+
+/* TOPBAR */
+.topbar{
+  height:52px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:10px;
+  background:var(--bg2);flex-shrink:0;
+}
+.topbar-logo{width:26px;height:26px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;}
+.topbar-title{font-size:15px;font-weight:700;letter-spacing:-.3px;flex:1;}
+.user-avatar{width:30px;height:30px;border-radius:50%;background:var(--bg4);border:1px solid var(--border2);overflow:hidden;cursor:pointer;flex-shrink:0;}
+.user-avatar img{width:100%;height:100%;object-fit:cover;}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex-shrink:0;}
+.sync-dot.syncing{background:var(--amber,#f5a623);animation:pulse 1s infinite;}
+.sync-dot.offline{background:var(--text3);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+/* CAL TABS */
+.cal-tabs{display:flex;gap:2px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:3px;}
+.cal-tab{padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;color:var(--text3);border:none;background:none;font-family:'Syne',sans-serif;transition:all .15s;font-weight:600;}
+.cal-tab.active{background:var(--accent);color:#fff;}
+.cal-nav{display:flex;align-items:center;gap:4px;}
+.cal-nav-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;}
+.cal-nav-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
+.cal-period{font-size:11px;color:var(--text2);min-width:120px;text-align:center;font-weight:600;}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;padding-bottom:calc(80px + var(--safe-bottom));}
+.content::-webkit-scrollbar{width:3px;}
+.content::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* BOTTOM NAV */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  height:calc(64px + var(--safe-bottom));
+  padding-bottom:var(--safe-bottom);
+  background:var(--bg2);border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-around;
+  z-index:50;
+}
+.bnav-item{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:8px 16px;border:none;background:none;font-family:'Syne',sans-serif;transition:all .15s;flex:1;}
+.bnav-icon{font-size:20px;line-height:1;}
+.bnav-label{font-size:9px;font-weight:600;color:var(--text3);letter-spacing:.3px;text-transform:uppercase;}
+.bnav-item.active .bnav-icon{filter:drop-shadow(0 0 4px var(--accent));}
+.bnav-item.active .bnav-label{color:var(--accent);}
+
+/* FAB */
+.fab{
+  position:fixed;bottom:calc(72px + var(--safe-bottom));right:20px;
+  width:52px;height:52px;background:var(--accent);border-radius:50%;
+  border:none;color:#fff;font-size:24px;cursor:pointer;
+  box-shadow:0 4px 20px rgba(255,106,0,.5);z-index:51;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.fab:active{transform:scale(.93);}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:var(--r);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;border:none;font-family:'Syne',sans-serif;white-space:nowrap;}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--bg4);color:var(--text);}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:active{background:var(--accent2);}
+.btn-ai{background:var(--accentbg);color:var(--accent);border:1px solid var(--border3);}
+.btn-sm{padding:5px 10px;font-size:11px;}
+.btn-xs{padding:3px 8px;font-size:10px;}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);padding:14px;}
+.stat-card.accent{background:var(--accentbg);border-color:var(--border3);}
+.stat-label{font-size:9px;color:var(--text3);margin-bottom:5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;}
+.stat-value{font-size:28px;font-weight:700;letter-spacing:-1.5px;}
+.stat-sub{font-size:10px;color:var(--text3);margin-top:3px;}
+.stat-sub b{color:var(--green);}
+
+/* SECTION HEADER */
+.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.sec-title{font-size:10px;font-weight:700;color:var(--text3);letter-spacing:.7px;text-transform:uppercase;}
+
+/* PLAN BLOCK */
+.plan-block{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);overflow:hidden;}
+.plan-header{padding:11px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.plan-header-title{font-size:12px;font-weight:600;color:var(--text2);}
+.plan-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);transition:background .12s;cursor:grab;user-select:none;}
+.plan-row:last-child{border-bottom:none;}
+.plan-row:active{background:var(--bg3);}
+.plan-row.dragging{opacity:.4;}
+.plan-row.drag-over{border-top:2px solid var(--accent);}
+.drag-handle{color:var(--text3);font-size:14px;padding:0 2px;flex-shrink:0;}
+.plan-time{font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;width:95px;flex-shrink:0;}
+.plan-bar{width:3px;height:26px;border-radius:2px;flex-shrink:0;}
+.plan-name{font-size:13px;flex:1;}
+.plan-tag{font-size:9px;padding:2px 6px;border-radius:4px;font-weight:600;}
+.plan-acts{display:flex;gap:2px;flex-shrink:0;}
+.icon-btn{background:none;border:none;cursor:pointer;color:var(--text3);font-size:14px;padding:4px;border-radius:4px;}
+.icon-btn:active{color:var(--text);}
+.icon-btn.del:active{color:var(--red);}
+.plan-empty{padding:28px 16px;text-align:center;color:var(--text3);font-size:12px;line-height:1.9;}
+
+/* ADD SLOT */
+.add-slot{display:none;flex-direction:column;gap:8px;padding:12px 14px;border-top:1px solid var(--border);background:var(--bg3);}
+.slot-inp{background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:13px;color:var(--text);font-family:'Syne',sans-serif;outline:none;width:100%;}
+.slot-inp:focus{border-color:var(--accent);}
+.slot-row{display:flex;gap:8px;}
+
+/* TASKS */
+.task-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;gap:11px;transition:all .15s;cursor:grab;user-select:none;}
+.task-item:active{background:var(--bg3);}
+.task-item.dragging{opacity:.4;}
+.task-item.drag-over{border-top:2px solid var(--accent);}
+.task-check{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border2);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .15s;background:none;color:transparent;}
+.task-check.done{background:var(--accent);border-color:var(--accent);color:#fff;}
+.task-body{flex:1;min-width:0;}
+.task-name{font-size:13px;font-weight:500;}
+.task-name.done{text-decoration:line-through;color:var(--text3);}
+.task-meta{display:flex;gap:6px;margin-top:3px;align-items:center;flex-wrap:wrap;}
+.tag{font-size:9px;padding:2px 7px;border-radius:4px;font-weight:600;}
+.tag-trabajo{background:rgba(77,166,255,.12);color:var(--blue);}
+.tag-personal{background:rgba(62,207,142,.12);color:var(--green);}
+.tag-estudio{background:rgba(255,106,0,.12);color:var(--accent);}
+.pdot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.task-dur{font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;white-space:nowrap;}
+.task-acts{display:flex;gap:2px;flex-shrink:0;}
+
+/* FILTER */
+.ftabs{display:flex;gap:4px;flex-wrap:wrap;}
+.ftab{padding:5px 11px;border-radius:6px;font-size:11px;cursor:pointer;border:1px solid var(--border);background:none;color:var(--text3);font-family:'Syne',sans-serif;transition:all .15s;font-weight:600;}
+.ftab.active{background:var(--accentbg2);border-color:var(--border3);color:var(--accent);}
+
+/* MONTHLY */
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--border);border-radius:var(--rlg);overflow:hidden;}
+.month-dow{background:var(--bg2);padding:8px 2px;font-size:9px;font-weight:700;color:var(--text3);text-align:center;letter-spacing:.5px;text-transform:uppercase;}
+.month-day{background:var(--bg2);min-height:62px;padding:6px;cursor:pointer;transition:background .12s;}
+.month-day:active{background:var(--bg3);}
+.month-day.today{background:var(--accentbg);}
+.month-day.other .day-num{color:var(--text3);}
+.day-num{font-size:11px;font-weight:700;margin-bottom:4px;}
+.month-day.today .day-num{color:var(--accent);}
+.dot-row{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:2px;}
+.ddot{width:4px;height:4px;border-radius:50%;}
+.day-preview{font-size:8px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* WEEKLY */
+.week-grid{display:grid;grid-template-columns:44px repeat(7,1fr);border-radius:var(--rlg);overflow:hidden;border:1px solid var(--border);}
+.week-corner{background:var(--bg2);border-bottom:1px solid var(--border);border-right:1px solid var(--border);}
+.week-hday{background:var(--bg2);padding:8px 2px;text-align:center;border-bottom:1px solid var(--border);border-right:1px solid var(--border);}
+.week-hday:last-child{border-right:none;}
+.week-hday.tcol{background:var(--accentbg);}
+.week-dow{font-size:8px;color:var(--text3);font-weight:700;text-transform:uppercase;}
+.week-dnum{font-size:14px;font-weight:700;margin-top:1px;}
+.week-dnum.today{color:var(--accent);}
+.week-tlabel{background:var(--bg2);padding:6px 4px 0;font-size:8px;color:var(--text3);font-family:'DM Mono',monospace;text-align:right;border-right:1px solid var(--border);border-bottom:1px solid var(--border);}
+.week-cell{background:var(--bg2);min-height:32px;position:relative;border-right:1px solid var(--border);border-bottom:1px solid var(--border);cursor:pointer;}
+.week-cell:last-child{border-right:none;}
+.week-cell:active{background:var(--bg3);}
+.week-cell.tcol{background:rgba(255,106,0,.04);}
+.week-ev{position:absolute;inset:2px 2px auto;border-radius:3px;font-size:8px;padding:2px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;z-index:1;font-weight:600;}
+
+/* PROJECTS */
+.proj-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);padding:16px;margin-bottom:10px;}
+.proj-name{font-size:14px;font-weight:700;margin-bottom:3px;}
+.proj-meta{font-size:11px;color:var(--text3);margin-bottom:12px;}
+.pbar{height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:5px;}
+.pfill{height:100%;border-radius:2px;}
+.pbar-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;}
+
+/* NOTIF */
+.notif-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);overflow:hidden;margin-bottom:12px;}
+.notif-card-header{padding:12px 14px;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:var(--text2);}
+.notif-body{padding:14px;}
+.notif-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.notif-label{font-size:13px;flex:1;}
+.notif-sub{font-size:10px;color:var(--text3);margin-top:1px;}
+.toggle{position:relative;width:40px;height:22px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;cursor:pointer;inset:0;background:var(--bg4);border-radius:11px;transition:.2s;}
+.toggle-slider:before{content:'';position:absolute;height:16px;width:16px;left:3px;bottom:3px;background:var(--text3);border-radius:50%;transition:.2s;}
+.toggle input:checked+.toggle-slider{background:var(--accent);}
+.toggle input:checked+.toggle-slider:before{transform:translateX(18px);background:#fff;}
+.notif-inp{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;color:var(--text);font-family:'Syne',sans-serif;outline:none;}
+.notif-inp:focus{border-color:var(--accent);}
+.alarm-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);}
+.alarm-item:last-child{border-bottom:none;}
+
+/* AI PANEL */
+.ai-panel{position:fixed;inset:0;background:var(--bg2);z-index:200;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);}
+.ai-panel.open{transform:translateY(0);}
+.ai-pheader{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;padding-top:calc(16px + var(--safe-top));}
+.ai-ptitle{font-size:15px;font-weight:700;flex:1;}
+.ai-close{background:none;border:none;color:var(--text3);cursor:pointer;font-size:22px;padding:2px;line-height:1;}
+.ai-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:11px;}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.6;}
+.msg-ai{background:var(--bg3);border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:4px;}
+.msg-user{background:var(--accentbg2);border:1px solid var(--border3);align-self:flex-end;border-bottom-right-radius:4px;}
+.msg-typing{color:var(--text3);font-style:italic;}
+.ai-chips{padding:0 16px 10px;display:flex;flex-wrap:wrap;gap:6px;}
+.chip{font-size:11px;padding:6px 12px;border-radius:14px;border:1px solid var(--border);color:var(--text2);background:var(--bg3);cursor:pointer;font-family:'Syne',sans-serif;font-weight:600;}
+.chip:active{border-color:var(--border3);color:var(--accent);}
+.ai-input-row{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0;padding-bottom:calc(12px + var(--safe-bottom));}
+.ai-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 13px;font-size:13px;color:var(--text);font-family:'Syne',sans-serif;outline:none;}
+.ai-input:focus{border-color:var(--accent);}
+.ai-send{background:var(--accent);border:none;border-radius:10px;color:#fff;padding:10px 16px;cursor:pointer;font-size:16px;box-shadow:0 0 10px rgba(255,106,0,.3);}
+
+/* CONFIRM MODAL */
+.confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:300;align-items:flex-end;justify-content:center;}
+.confirm-overlay.open{display:flex;}
+.confirm-box{background:var(--bg2);border:1px solid var(--border3);border-radius:var(--rlg) var(--rlg) 0 0;padding:20px;width:100%;max-height:80vh;display:flex;flex-direction:column;padding-bottom:calc(20px + var(--safe-bottom));}
+.confirm-title{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:4px;}
+.confirm-sub{font-size:11px;color:var(--text3);margin-bottom:14px;}
+.confirm-plan{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+.confirm-slot{display:flex;align-items:center;gap:10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:9px 12px;}
+.confirm-bar{width:3px;height:24px;border-radius:2px;flex-shrink:0;}
+.confirm-slot-time{font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;width:90px;flex-shrink:0;}
+.confirm-slot-name{font-size:12px;flex:1;}
+.confirm-footer{display:flex;gap:8px;flex-shrink:0;}
+.confirm-footer .btn{flex:1;justify-content:center;padding:12px;}
+
+/* TASK MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:250;align-items:flex-end;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--rlg) var(--rlg) 0 0;padding:20px;width:100%;max-height:90vh;overflow-y:auto;padding-bottom:calc(20px + var(--safe-bottom));}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px;}
+.fg{margin-bottom:12px;}
+.flabel{font-size:9px;color:var(--text3);margin-bottom:5px;display:block;letter-spacing:.6px;text-transform:uppercase;font-weight:700;}
+.finput,.fselect{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 12px;font-size:14px;color:var(--text);font-family:'Syne',sans-serif;outline:none;}
+.finput:focus,.fselect:focus{border-color:var(--accent);}
+.finput::placeholder{color:var(--text3);}
+.fselect{appearance:none;cursor:pointer;}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.mfooter{display:flex;gap:8px;margin-top:16px;}
+.mfooter .btn{flex:1;justify-content:center;padding:12px;}
+
+/* HABIT NOTE */
+.habit-note{background:var(--accentbg);border:1px solid var(--border3);border-radius:var(--r);padding:11px 14px;font-size:12px;color:var(--text2);line-height:1.65;}
+.habit-note strong{color:var(--accent);}
+
+/* TOAST */
+.toast{position:fixed;top:calc(60px + var(--safe-top));left:50%;transform:translateX(-50%) translateY(-20px);background:var(--bg3);border:1px solid var(--border3);border-radius:var(--r);padding:10px 16px;font-size:12px;color:var(--text);z-index:400;opacity:0;transition:all .3s;white-space:nowrap;max-width:90vw;text-overflow:ellipsis;overflow:hidden;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* LOADING */
+#loading{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:500;gap:16px;}
+.loading-logo{width:60px;height:60px;background:var(--accent);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#fff;animation:logopulse 1.5s ease-in-out infinite;}
+@keyframes logopulse{0%,100%{box-shadow:0 0 20px rgba(255,106,0,.3);}50%{box-shadow:0 0 40px rgba(255,106,0,.6);}}
+.loading-text{font-size:13px;color:var(--text3);}
+
+*{scrollbar-width:thin;scrollbar-color:var(--border) transparent;-webkit-tap-highlight-color:transparent;}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="loading-logo">T</div>
+  <div class="loading-text">Cargando TaskMind...</div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen" style="display:none;">
+  <div class="login-logo">T</div>
+  <div class="login-title">TaskMind</div>
+  <div class="login-sub">Tu planificador inteligente.<br>Sincronizado en todos tus dispositivos.</div>
+  <button class="login-btn" onclick="signInGoogle()">
+    <svg class="google-icon" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    Continuar con Google
+  </button>
+  <div class="login-note">Tus datos se sincronizan automáticamente<br>entre todos tus dispositivos Android.</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">T</div>
+    <div class="topbar-title" id="view-title">Hoy</div>
+    <div class="sync-dot" id="sync-dot" title="Sincronizado"></div>
+    <div class="user-avatar" id="user-avatar" onclick="showUserMenu()">
+      <img id="user-img" src="" alt=""/>
+    </div>
+  </div>
+
+  <!-- CAL TOPBAR (solo en calendario) -->
+  <div id="cal-topbar" style="display:none;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--bg2);display:none;align-items:center;gap:8px;flex-shrink:0;">
+    <div class="cal-tabs">
+      <button class="cal-tab active" onclick="setCalView('diaria',this)">Día</button>
+      <button class="cal-tab" onclick="setCalView('semanal',this)">Semana</button>
+      <button class="cal-tab" onclick="setCalView('mensual',this)">Mes</button>
+    </div>
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="navigate(-1)">‹</button>
+      <div class="cal-period" id="cal-period">Abr 2026</div>
+      <button class="cal-nav-btn" onclick="navigate(1)">›</button>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content" id="content-area">
+
+    <!-- HOY -->
+    <div id="view-hoy">
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-label">Completadas</div><div class="stat-value" style="color:var(--green);" id="stat-done">0</div><div class="stat-sub">hoy</div></div>
+        <div class="stat-card"><div class="stat-label">Pendientes</div><div class="stat-value" style="color:var(--accent);" id="stat-pending">0</div><div class="stat-sub">tareas activas</div></div>
+      </div>
+      <div>
+        <div class="sec-header">
+          <div class="sec-title">Plan del día</div>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-ghost btn-sm" onclick="toggleAddSlot()">+ Bloque</button>
+            <button class="btn btn-ai btn-sm" onclick="aiReplan()">✦ IA</button>
+          </div>
+        </div>
+        <div class="plan-block">
+          <div class="plan-header">
+            <span class="plan-header-title" id="plan-date-title">Hoy</span>
+            <span id="notif-plan-status" style="font-size:10px;color:var(--text3);"></span>
+          </div>
+          <div id="plan-list-hoy"></div>
+          <div class="add-slot" id="add-slot">
+            <input class="slot-inp" id="slot-time" placeholder="09:00–10:00 (opcional)"/>
+            <input class="slot-inp" id="slot-name" placeholder="Nombre del bloque..."/>
+            <div class="slot-row">
+              <select class="slot-inp" id="slot-cat" style="flex:1;">
+                <option value="trabajo">Trabajo</option>
+                <option value="personal">Personal</option>
+                <option value="estudio">Estudio</option>
+                <option value="">Descanso</option>
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="addPlanSlot()">Agregar</button>
+              <button class="btn btn-ghost btn-sm" onclick="toggleAddSlot()">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="habit-note">
+        <strong>✦ Sincronizado:</strong> Tu plan y tareas se guardan en la nube y se sincronizan automáticamente en tu celular y tablet.
+      </div>
+    </div>
+
+    <!-- TAREAS -->
+    <div id="view-tareas" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px;flex-wrap:wrap;">
+        <div class="ftabs" id="task-ftabs">
+          <button class="ftab active" onclick="setTaskFilter('todas',this)">Todas</button>
+          <button class="ftab" onclick="setTaskFilter('trabajo',this)">Trabajo</button>
+          <button class="ftab" onclick="setTaskFilter('personal',this)">Personal</button>
+          <button class="ftab" onclick="setTaskFilter('estudio',this)">Estudio</button>
+        </div>
+      </div>
+      <div id="task-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <!-- CALENDARIO -->
+    <div id="view-calendario" style="display:none;"><div id="cal-area"></div></div>
+
+    <!-- PROYECTOS -->
+    <div id="view-proyectos" style="display:none;">
+      <div class="proj-card"><div class="proj-name">Certificación AWS</div><div class="proj-meta">Vence 15 mayo · 8 tareas</div><div class="pbar"><div class="pfill" style="width:35%;background:var(--blue);"></div></div><div class="pbar-lbl"><span>35%</span><span>3/8</span></div></div>
+      <div class="proj-card"><div class="proj-name">Informe Q2</div><div class="proj-meta">Vence 30 abr · 3 tareas</div><div class="pbar"><div class="pfill" style="width:70%;background:var(--accent);"></div></div><div class="pbar-lbl"><span>70%</span><span>7/10</span></div></div>
+      <div class="proj-card"><div class="proj-name">Rediseño web personal</div><div class="proj-meta">Sin fecha · 5 tareas</div><div class="pbar"><div class="pfill" style="width:20%;background:var(--green);"></div></div><div class="pbar-lbl"><span>20%</span><span>1/5</span></div></div>
+    </div>
+
+    <!-- NOTIFICACIONES -->
+    <div id="view-notificaciones" style="display:none;">
+      <div class="notif-card">
+        <div class="notif-card-header">🔔 Permisos del sistema</div>
+        <div class="notif-body">
+          <div class="notif-row">
+            <div><div class="notif-label">Notificaciones del navegador</div><div class="notif-sub">Necesario para alertas en segundo plano</div></div>
+            <button class="btn btn-ai btn-sm" id="perm-btn" onclick="requestNotifPermission()">Activar</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="testNotification()" style="width:100%;justify-content:center;">🔔 Probar ahora</button>
+        </div>
+      </div>
+      <div class="notif-card">
+        <div class="notif-card-header">⏱ Recordatorio por bloque</div>
+        <div class="notif-body">
+          <div class="notif-row">
+            <div><div class="notif-label">Avisar antes de cada bloque</div><div class="notif-sub">Alarma X minutos antes del inicio</div></div>
+            <label class="toggle"><input type="checkbox" id="tog-block" onchange="saveNotifSettings()"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="notif-row">
+            <div class="notif-label">Minutos de anticipación</div>
+            <input type="number" class="notif-inp" id="inp-mins" value="10" min="1" max="60" onchange="saveNotifSettings()" style="width:70px;text-align:center;"/>
+          </div>
+        </div>
+      </div>
+      <div class="notif-card">
+        <div class="notif-card-header">⏰ Alarmas a hora fija</div>
+        <div class="notif-body">
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+            <input type="time" class="notif-inp" id="inp-alarm-time" style="flex:1;"/>
+            <input type="text" class="notif-inp" id="inp-alarm-note" placeholder="Nota..." style="flex:2;"/>
+            <button class="btn btn-primary btn-sm" onclick="addFixedAlarm()">+ Agregar</button>
+          </div>
+          <div id="fixed-alarms-list"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="bnav-item active" id="bnav-hoy" onclick="showView('hoy',this)">
+      <span class="bnav-icon">◈</span><span class="bnav-label">Hoy</span>
+    </button>
+    <button class="bnav-item" id="bnav-tareas" onclick="showView('tareas',this)">
+      <span class="bnav-icon">≡</span><span class="bnav-label">Tareas</span>
+    </button>
+    <button class="bnav-item" id="bnav-calendario" onclick="showView('calendario',this)">
+      <span class="bnav-icon">▦</span><span class="bnav-label">Cal</span>
+    </button>
+    <button class="bnav-item" id="bnav-proyectos" onclick="showView('proyectos',this)">
+      <span class="bnav-icon">⬡</span><span class="bnav-label">Proyectos</span>
+    </button>
+    <button class="bnav-item" id="bnav-notificaciones" onclick="showView('notificaciones',this)">
+      <span class="bnav-icon">🔔</span><span class="bnav-label">Alarmas</span>
+    </button>
+  </div>
+
+  <!-- FAB -->
+  <button class="fab" id="fab" onclick="openModal(null)">+</button>
+</div>
+
+<!-- AI PANEL -->
+<div class="ai-panel" id="ai-panel">
+  <div class="ai-pheader">
+    <span style="font-size:16px;color:var(--accent);">✦</span>
+    <div class="ai-ptitle">Asistente IA</div>
+    <button class="ai-close" onclick="closeAI()">×</button>
+  </div>
+  <div class="ai-msgs" id="ai-msgs">
+    <div class="msg msg-ai">Hola! Soy tu asistente de productividad. Cuando pidas reajustar, generaré un plan que podrás confirmar antes de aplicarlo automáticamente.</div>
+  </div>
+  <div class="ai-chips" id="ai-chips">
+    <button class="chip" onclick="sendChip('Planifica mi semana de forma óptima','plan')">Planifica mi semana</button>
+    <button class="chip" onclick="sendChip('Reajusta el plan de hoy con time-blocking eficiente','reaj')">Reajusta hoy</button>
+    <button class="chip" onclick="sendChip('¿Estoy sobrecargado esta semana?','chat')">¿Sobrecargado?</button>
+  </div>
+  <div class="ai-input-row">
+    <input class="ai-input" id="ai-input" placeholder="Pregunta o pide un plan..." onkeydown="if(event.key==='Enter')sendAI()"/>
+    <button class="ai-send" onclick="sendAI()">↑</button>
+  </div>
+</div>
+
+<!-- CONFIRM REPLAN -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title">✦ Plan propuesto por IA</div>
+    <div class="confirm-sub">Revisa y confirma antes de aplicar al día.</div>
+    <div class="confirm-plan" id="confirm-plan-list"></div>
+    <div class="confirm-footer">
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancelar</button>
+      <button class="btn btn-primary" onclick="applyAIPlan()">✓ Aplicar plan</button>
+    </div>
+  </div>
+</div>
+
+<!-- TASK MODAL -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Nueva tarea</div>
+    <div class="fg"><label class="flabel">Nombre</label><input class="finput" id="t-name" placeholder="¿Qué hay que hacer?"/></div>
+    <div class="frow">
+      <div class="fg"><label class="flabel">Categoría</label><select class="fselect" id="t-cat"><option value="trabajo">Trabajo</option><option value="personal">Personal</option><option value="estudio">Estudio</option></select></div>
+      <div class="fg"><label class="flabel">Prioridad</label><select class="fselect" id="t-prio"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></div>
+    </div>
+    <div class="frow">
+      <div class="fg"><label class="flabel">Fecha límite</label><input class="finput" type="date" id="t-date"/></div>
+      <div class="fg"><label class="flabel">Duración</label><select class="fselect" id="t-dur"><option>30 min</option><option>1 hora</option><option>1.5 horas</option><option>2 horas</option><option>3+ horas</option></select></div>
+    </div>
+    <div class="fg"><label class="flabel">Notas</label><input class="finput" id="t-notes" placeholder="Contexto adicional..."/></div>
+    <div class="mfooter">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveTask()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── SUPABASE ──
+const SUPABASE_URL = 'https://hiorfwzwkujvgccneryw.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhpb3Jmd3p3a3VqdmdjY25lcnl3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4MjM2NzQsImV4cCI6MjA5MzM5OTY3NH0.w6E3lzfCdTNKeHb5l9OWN_F7-ODltm7tUezjhxM2wrY';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ── STATE ──
+const TODAY = new Date();
+TODAY.setHours(0,0,0,0);
+let navDate = new Date(TODAY);
+let calView = 'diaria';
+let currentView = 'hoy';
+let taskFilter = 'todas';
+let editingTaskId = null;
+let nextPlanId = 1000;
+let aiUsage = {plan:0,reaj:0,chat:0};
+let pendingAIPlan = null;
+let currentUser = null;
+let TASKS = [];
+let PLANS = {};
+let notifSettings = {enabled:false,blockReminder:false,minsBeforeBlock:10,fixedAlarms:[]};
+let notifTimers = [];
+let audioCtx = null;
+let dragSrcPlan = null;
+let dragSrcTask = null;
+
+const MONTHS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DAYS_S=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const CAT_C={trabajo:'var(--blue)',personal:'var(--green)',estudio:'var(--accent)','':`var(--bg5)`};
+const PC=p=>p==='alta'?'var(--red)':p==='media'?'var(--accent)':'var(--green)';
+function cc(cat){return CAT_C[cat]||'var(--bg5)';}
+function dk(d){return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;}
+function sameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
+function tasksForDay(d){return TASKS.filter(t=>t.date&&sameDay(new Date(t.date),d));}
+function mkEl(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+
+// ── AUTH ──
+async function signInGoogle(){
+  const {error}=await sb.auth.signInWithOAuth({
+    provider:'google',
+    options:{redirectTo:window.location.origin}
+  });
+  if(error)showToast('Error al iniciar sesión: '+error.message);
+}
+
+async function signOut(){
+  await sb.auth.signOut();
+  location.reload();
+}
+
+function showUserMenu(){
+  if(confirm('¿Cerrar sesión?')) signOut();
+}
+
+// ── SUPABASE DATA ──
+function setSyncStatus(status){
+  const dot=document.getElementById('sync-dot');
+  dot.className='sync-dot '+(status==='ok'?'':'status==="syncing"'?'syncing':'offline');
+  if(status==='ok')dot.className='sync-dot';
+  else if(status==='syncing')dot.className='sync-dot syncing';
+  else dot.className='sync-dot offline';
+}
+
+async function loadTasks(){
+  setSyncStatus('syncing');
+  const{data,error}=await sb.from('tasks').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false});
+  if(error){setSyncStatus('offline');return;}
+  TASKS=data||[];
+  setSyncStatus('ok');
+  renderTasks();
+  updateBadges();
+}
+
+async function loadPlans(){
+  const{data,error}=await sb.from('plans').select('*').eq('user_id',currentUser.id);
+  if(error) return;
+  PLANS={};
+  (data||[]).forEach(row=>{
+    if(!PLANS[row.day_key]) PLANS[row.day_key]=[];
+    PLANS[row.day_key].push({id:row.id,time:row.time_range,name:row.name,cat:row.cat,db_id:row.id});
+  });
+  renderPlanHoy();
+}
+
+async function saveTaskToDb(task){
+  setSyncStatus('syncing');
+  if(task.id&&String(task.id).startsWith('local')){
+    const{data,error}=await sb.from('tasks').insert({
+      user_id:currentUser.id,name:task.name,cat:task.cat,prio:task.prio,
+      due_date:task.date||null,duration:task.dur,notes:task.notes||'',done:task.done
+    }).select().single();
+    if(!error&&data){const idx=TASKS.findIndex(t=>t.id===task.id);if(idx>=0)TASKS[idx]=data;}
+  } else {
+    await sb.from('tasks').update({name:task.name,cat:task.cat,prio:task.prio,due_date:task.date||null,duration:task.dur,notes:task.notes||'',done:task.done}).eq('id',task.id).eq('user_id',currentUser.id);
+  }
+  setSyncStatus('ok');
+}
+
+async function deleteTaskFromDb(id){
+  if(!String(id).startsWith('local')) await sb.from('tasks').delete().eq('id',id).eq('user_id',currentUser.id);
+}
+
+async function savePlanSlotToDb(slot,dayKey){
+  const{data,error}=await sb.from('plans').insert({user_id:currentUser.id,day_key:dayKey,time_range:slot.time,name:slot.name,cat:slot.cat}).select().single();
+  if(!error&&data) slot.db_id=data.id;
+}
+
+async function deletePlanSlotFromDb(dbId){
+  if(dbId) await sb.from('plans').delete().eq('id',dbId).eq('user_id',currentUser.id);
+}
+
+async function replaceDayPlan(dayKey,slots){
+  await sb.from('plans').delete().eq('user_id',currentUser.id).eq('day_key',dayKey);
+  for(const slot of slots){
+    const{data}=await sb.from('plans').insert({user_id:currentUser.id,day_key:dayKey,time_range:slot.time,name:slot.name,cat:slot.cat}).select().single();
+    if(data) slot.db_id=data.id;
+  }
+}
+
+// ── VIEWS ──
+function showView(v,btn){
+  currentView=v;
+  ['hoy','tareas','calendario','proyectos','notificaciones'].forEach(x=>document.getElementById('view-'+x).style.display=x===v?'':'none');
+  document.querySelectorAll('.bnav-item').forEach(b=>b.classList.remove('active'));
+  const bnav=document.getElementById('bnav-'+v);
+  if(bnav)bnav.classList.add('active');
+  document.getElementById('view-title').textContent={hoy:'Hoy',tareas:'Mis tareas',calendario:'Calendario',proyectos:'Proyectos',notificaciones:'Alarmas'}[v];
+  const calTop=document.getElementById('cal-topbar');
+  calTop.style.display=v==='calendario'?'flex':'none';
+  const fab=document.getElementById('fab');
+  fab.style.display=(v==='hoy'||v==='tareas')?'flex':'none';
+  if(v==='tareas')renderTasks();
+  if(v==='calendario'){navDate=new Date(TODAY);updatePeriodLabel();renderCalArea();}
+  if(v==='notificaciones'){renderFixedAlarmsList();updateNotifUI();}
+}
+
+// ── PLAN HOY ──
+function renderPlanHoy(){
+  const list=document.getElementById('plan-list-hoy');
+  const plan=PLANS[dk(TODAY)]||[];
+  const d=TODAY;
+  document.getElementById('plan-date-title').textContent=`${DAYS_S[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  if(!plan.length){
+    list.innerHTML=`<div class="plan-empty">Sin bloques para hoy.<br><button class="btn btn-ai btn-sm" onclick="aiReplan()" style="margin-top:10px;">✦ Generar plan con IA</button></div>`;
+    return;
+  }
+  list.innerHTML='';
+  plan.forEach(p=>{
+    const row=document.createElement('div');
+    row.className='plan-row';row.draggable=true;row.dataset.id=p.id;
+    row.innerHTML=`
+      <span class="drag-handle">⠿</span>
+      <span class="plan-time">${p.time||'—'}</span>
+      <div class="plan-bar" style="background:${cc(p.cat)};"></div>
+      <span class="plan-name">${p.name}</span>
+      ${p.cat?`<span class="plan-tag" style="background:${cc(p.cat)}22;color:${cc(p.cat)};">${p.cat}</span>`:''}
+      <div class="plan-acts">
+        <button class="icon-btn del" onclick="deletePlan('${p.id}','${p.db_id||''}')">✕</button>
+      </div>`;
+    row.addEventListener('dragstart',e=>{dragSrcPlan=p.id;row.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+    row.addEventListener('dragend',()=>{row.classList.remove('dragging');document.querySelectorAll('.plan-row').forEach(r=>r.classList.remove('drag-over'));});
+    row.addEventListener('dragover',e=>{e.preventDefault();row.classList.add('drag-over');});
+    row.addEventListener('dragleave',()=>row.classList.remove('drag-over'));
+    row.addEventListener('drop',e=>{
+      e.preventDefault();row.classList.remove('drag-over');
+      if(!dragSrcPlan||dragSrcPlan===p.id)return;
+      const k=dk(TODAY),arr=PLANS[k];
+      const si=arr.findIndex(x=>x.id===dragSrcPlan),di=arr.findIndex(x=>x.id===p.id);
+      if(si<0||di<0)return;
+      const[item]=arr.splice(si,1);arr.splice(di,0,item);
+      dragSrcPlan=null;renderPlanHoy();
+    });
+    list.appendChild(row);
+  });
+}
+
+function toggleAddSlot(){
+  const s=document.getElementById('add-slot');
+  s.style.display=s.style.display==='flex'?'none':'flex';
+  if(s.style.display==='flex')document.getElementById('slot-name').focus();
+}
+
+async function addPlanSlot(){
+  const time=document.getElementById('slot-time').value.trim();
+  const name=document.getElementById('slot-name').value.trim();
+  if(!name)return;
+  const cat=document.getElementById('slot-cat').value;
+  const key=dk(TODAY);
+  if(!PLANS[key])PLANS[key]=[];
+  const slot={id:'local'+nextPlanId++,time:time||'—',name,cat};
+  PLANS[key].push(slot);
+  document.getElementById('slot-time').value='';
+  document.getElementById('slot-name').value='';
+  toggleAddSlot();
+  renderPlanHoy();
+  scheduleAllNotifications();
+  await savePlanSlotToDb(slot,key);
+}
+
+async function deletePlan(id,dbId){
+  const k=dk(TODAY);
+  PLANS[k]=(PLANS[k]||[]).filter(p=>p.id!==id);
+  renderPlanHoy();
+  await deletePlanSlotFromDb(dbId);
+}
+
+// ── TASKS ──
+function renderTasks(){
+  const list=document.getElementById('task-list');
+  let tasks=[...TASKS];
+  if(taskFilter!=='todas')tasks=tasks.filter(t=>t.cat===taskFilter);
+  if(!tasks.length){list.innerHTML=`<div style="text-align:center;color:var(--text3);font-size:13px;padding:30px;">Sin tareas en esta categoría.</div>`;return;}
+  list.innerHTML='';
+  tasks.forEach(t=>{
+    const div=document.createElement('div');
+    div.className='task-item';div.style.opacity=t.done?.45:1;div.draggable=true;div.dataset.id=t.id;
+    div.innerHTML=`
+      <div class="task-check${t.done?' done':''}" onclick="toggleTask('${t.id}')">${t.done?'✓':''}</div>
+      <div class="task-body">
+        <div class="task-name${t.done?' done':''}">${t.name}</div>
+        <div class="task-meta">
+          <span class="tag tag-${t.cat}">${t.cat}</span>
+          <div class="pdot" style="background:${PC(t.prio)};"></div>
+          <span style="font-size:10px;color:var(--text3);">${t.prio}</span>
+          ${t.due_date?`<span style="font-size:10px;color:var(--text3);">${new Date(t.due_date).getDate()} ${MONTHS[new Date(t.due_date).getMonth()].slice(0,3)}</span>`:''}
+        </div>
+      </div>
+      <span class="task-dur">${t.duration||t.dur||''}</span>
+      <div class="task-acts">
+        <button class="icon-btn" onclick="openModal('${t.id}')">✎</button>
+        <button class="icon-btn del" onclick="deleteTask('${t.id}')">✕</button>
+      </div>`;
+    div.addEventListener('dragstart',e=>{dragSrcTask=t.id;div.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+    div.addEventListener('dragend',()=>{div.classList.remove('dragging');document.querySelectorAll('.task-item').forEach(r=>r.classList.remove('drag-over'));});
+    div.addEventListener('dragover',e=>{e.preventDefault();div.classList.add('drag-over');});
+    div.addEventListener('dragleave',()=>div.classList.remove('drag-over'));
+    div.addEventListener('drop',e=>{
+      e.preventDefault();div.classList.remove('drag-over');
+      if(!dragSrcTask||dragSrcTask===t.id)return;
+      const si=TASKS.findIndex(x=>x.id===dragSrcTask),di=TASKS.findIndex(x=>x.id===t.id);
+      if(si<0||di<0)return;
+      const[item]=TASKS.splice(si,1);TASKS.splice(di,0,item);
+      dragSrcTask=null;renderTasks();
+    });
+    list.appendChild(div);
+  });
+}
+
+async function toggleTask(id){
+  const t=TASKS.find(x=>x.id==id||x.id===id);
+  if(!t)return;
+  t.done=!t.done;
+  renderTasks();updateBadges();
+  await saveTaskToDb(t);
+}
+
+async function deleteTask(id){
+  if(!confirm('¿Eliminar esta tarea?'))return;
+  TASKS=TASKS.filter(x=>x.id!=id&&x.id!==id);
+  renderTasks();updateBadges();
+  await deleteTaskFromDb(id);
+}
+
+function setTaskFilter(f,btn){
+  taskFilter=f;
+  document.querySelectorAll('#task-ftabs .ftab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderTasks();
+}
+
+function updateBadges(){
+  const pending=TASKS.filter(t=>!t.done).length;
+  const done=TASKS.filter(t=>t.done).length;
+  document.getElementById('stat-pending').textContent=pending;
+  document.getElementById('stat-done').textContent=done;
+}
+
+// ── MODAL ──
+function openModal(taskId){
+  editingTaskId=taskId;
+  const t=taskId?TASKS.find(x=>x.id==taskId||x.id===taskId):null;
+  document.getElementById('modal-title').textContent=t?'Editar tarea':'Nueva tarea';
+  document.getElementById('modal-save-btn').textContent=t?'Guardar cambios':'Guardar';
+  document.getElementById('t-name').value=t?t.name:'';
+  document.getElementById('t-cat').value=t?t.cat:'trabajo';
+  document.getElementById('t-prio').value=t?t.prio:'alta';
+  document.getElementById('t-date').value=t&&t.due_date?t.due_date.split('T')[0]:'';
+  document.getElementById('t-dur').value=t?(t.duration||t.dur||'1 hora'):'1 hora';
+  document.getElementById('t-notes').value=t?t.notes||'':'';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+
+async function saveTask(){
+  const name=document.getElementById('t-name').value.trim();
+  if(!name)return;
+  const dv=document.getElementById('t-date').value;
+  const data={name,cat:document.getElementById('t-cat').value,prio:document.getElementById('t-prio').value,due_date:dv||null,duration:document.getElementById('t-dur').value,notes:document.getElementById('t-notes').value.trim(),done:false};
+  closeModal();
+  if(editingTaskId){
+    const t=TASKS.find(x=>x.id==editingTaskId||x.id===editingTaskId);
+    if(t){Object.assign(t,data);await saveTaskToDb(t);}
+  } else {
+    const tempId='local'+Date.now();
+    const newTask={id:tempId,...data};
+    TASKS.unshift(newTask);
+    renderTasks();updateBadges();
+    await saveTaskToDb(newTask);
+    await loadTasks();
+  }
+  renderTasks();updateBadges();
+}
+
+// ── CALENDAR ──
+function setCalView(v,btn){calView=v;document.querySelectorAll('.cal-tab').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');updatePeriodLabel();renderCalArea();}
+function navigate(dir){
+  if(calView==='diaria')navDate.setDate(navDate.getDate()+dir);
+  else if(calView==='semanal')navDate.setDate(navDate.getDate()+dir*7);
+  else navDate.setMonth(navDate.getMonth()+dir);
+  updatePeriodLabel();renderCalArea();
+}
+function updatePeriodLabel(){
+  const lbl=document.getElementById('cal-period');
+  if(calView==='diaria'){lbl.textContent=sameDay(navDate,TODAY)?'Hoy':`${navDate.getDate()} ${MONTHS[navDate.getMonth()].slice(0,3)} ${navDate.getFullYear()}`;}
+  else if(calView==='semanal'){const s=wkStart(navDate),e=new Date(s);e.setDate(e.getDate()+6);lbl.textContent=`${s.getDate()} ${MONTHS[s.getMonth()].slice(0,3)} – ${e.getDate()} ${MONTHS[e.getMonth()].slice(0,3)}`;}
+  else lbl.textContent=`${MONTHS[navDate.getMonth()]} ${navDate.getFullYear()}`;
+}
+function renderCalArea(){
+  const area=document.getElementById('cal-area');area.innerHTML='';
+  if(calView==='diaria')renderDailyInto(area,navDate);
+  else if(calView==='semanal')renderWeeklyInto(area);
+  else renderMonthlyInto(area);
+}
+function renderDailyInto(container,d){
+  const plan=PLANS[dk(d)]||[];
+  const wrap=mkEl('div','plan-block','');
+  const hd=mkEl('div','plan-header','');
+  hd.innerHTML=`<span class="plan-header-title">${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}${sameDay(d,TODAY)?' — Hoy':''}</span>`;
+  wrap.appendChild(hd);
+  if(!plan.length){const emp=mkEl('div','plan-empty','');emp.innerHTML='Sin plan para este día.<br><button class="btn btn-ai btn-sm" style="margin-top:10px;" onclick="aiReplan()">✦ Generar con IA</button>';wrap.appendChild(emp);}
+  else plan.forEach(p=>{const row=mkEl('div','plan-row','');row.style.cursor='default';row.innerHTML=`<span class="plan-time">${p.time}</span><div class="plan-bar" style="background:${cc(p.cat)};"></div><span class="plan-name">${p.name}</span>${p.cat?`<span class="plan-tag" style="background:${cc(p.cat)}22;color:${cc(p.cat)};">${p.cat}</span>`:''}`;wrap.appendChild(row);});
+  const dt=tasksForDay(d).filter(t=>!t.done);
+  if(dt.length){const sep=mkEl('div','','');sep.style.cssText='padding:7px 14px;background:var(--bg3);font-size:9px;color:var(--text3);font-weight:700;letter-spacing:.8px;border-top:1px solid var(--border);text-transform:uppercase;';sep.textContent='Tareas del día';wrap.appendChild(sep);dt.forEach(t=>{const tr=mkEl('div','plan-row','');tr.style.cursor='default';tr.innerHTML=`<div style="width:5px;height:5px;border-radius:50%;background:${PC(t.prio)};flex-shrink:0;"></div><span class="plan-name">${t.name}</span><span style="font-size:10px;color:var(--text3);">${t.duration||t.dur||''}</span>`;wrap.appendChild(tr);});}
+  container.appendChild(wrap);
+}
+function wkStart(d){const s=new Date(d);s.setDate(s.getDate()-s.getDay());return s;}
+function renderWeeklyInto(container){
+  const start=wkStart(navDate);
+  const days=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return d;});
+  const hours=['08','09','10','11','12','13','14','15','16','17','18'];
+  const grid=mkEl('div','week-grid','');
+  grid.appendChild(mkEl('div','week-corner',''));
+  days.forEach(d=>{const isT=sameDay(d,TODAY);const hd=mkEl('div',`week-hday${isT?' tcol':''}`,'' );hd.innerHTML=`<div class="week-dow">${DAYS_S[d.getDay()]}</div><div class="week-dnum${isT?' today':''}">${d.getDate()}</div>`;grid.appendChild(hd);});
+  hours.forEach(h=>{grid.appendChild(mkEl('div','week-tlabel',h+':00'));days.forEach(d=>{const isT=sameDay(d,TODAY);const cell=mkEl('div',`week-cell${isT?' tcol':''}`,'' );(PLANS[dk(d)]||[]).forEach(p=>{if(p.time&&parseInt(p.time.split(':')[0])===parseInt(h)){const ev=mkEl('div','week-ev',p.name);ev.style.cssText=`background:${cc(p.cat)}33;color:${cc(p.cat)};border-left:2px solid ${cc(p.cat)};`;cell.appendChild(ev);}});cell.onclick=()=>{navDate=new Date(d);calView='diaria';document.querySelectorAll('.cal-tab').forEach((b,i)=>b.classList.toggle('active',i===0));updatePeriodLabel();renderCalArea();};grid.appendChild(cell);});});
+  container.appendChild(grid);
+}
+function renderMonthlyInto(container){
+  const yr=navDate.getFullYear(),mo=navDate.getMonth();
+  const first=new Date(yr,mo,1),last=new Date(yr,mo+1,0),startDow=first.getDay();
+  const grid=mkEl('div','month-grid','');
+  DAYS_S.forEach(d=>grid.appendChild(mkEl('div','month-dow',d)));
+  for(let i=0;i<startDow;i++)grid.appendChild(makeMDay(new Date(yr,mo,-(startDow-1-i)),true));
+  for(let i=1;i<=last.getDate();i++)grid.appendChild(makeMDay(new Date(yr,mo,i),false));
+  const rem=(7-(startDow+last.getDate())%7)%7;
+  for(let i=1;i<=rem;i++)grid.appendChild(makeMDay(new Date(yr,mo+1,i),true));
+  container.appendChild(grid);
+}
+function makeMDay(d,other){
+  const div=mkEl('div','month-day'+(other?' other':'')+(sameDay(d,TODAY)?' today':''),'');
+  div.appendChild(mkEl('div','day-num',String(d.getDate())));
+  const dots=mkEl('div','dot-row','');
+  tasksForDay(d).slice(0,4).forEach(t=>{const dot=mkEl('div','ddot','');dot.style.background=CAT_C[t.cat];dots.appendChild(dot);});
+  div.appendChild(dots);
+  const tasks=tasksForDay(d),plan=PLANS[dk(d)]||[];
+  const preview=(tasks[0]?.name)||(plan[0]?.name)||'';
+  if(preview)div.appendChild(mkEl('div','day-preview',preview));
+  div.onclick=()=>{navDate=new Date(d);calView='diaria';document.querySelectorAll('.cal-tab').forEach((b,i)=>b.classList.toggle('active',i===0));updatePeriodLabel();renderCalArea();};
+  return div;
+}
+
+// ── NOTIFICATIONS ──
+function getAudioCtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playAlarm(){
+  try{const ctx=getAudioCtx();[880,1100,880,1100].forEach((freq,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(0,ctx.currentTime+i*.18);gain.gain.linearRampToValueAtTime(.4,ctx.currentTime+i*.18+.05);gain.gain.linearRampToValueAtTime(0,ctx.currentTime+i*.18+.16);osc.start(ctx.currentTime+i*.18);osc.stop(ctx.currentTime+i*.18+.18);});}catch(e){}
+}
+function fireNotification(title,body){
+  playAlarm();
+  if(Notification.permission==='granted')new Notification(title,{body,icon:'icons/icon-192.png'});
+  showToast('🔔 '+title+': '+body);
+}
+async function requestNotifPermission(){
+  if(!('Notification' in window)){showToast('Tu navegador no soporta notificaciones');return;}
+  const perm=await Notification.requestPermission();
+  if(perm==='granted'){notifSettings.enabled=true;updateNotifUI();showToast('✦ Notificaciones activadas');fireNotification('TaskMind','¡Notificaciones funcionando!');}
+  else showToast('Permiso denegado en el navegador.');
+}
+function saveNotifSettings(){
+  notifSettings.blockReminder=document.getElementById('tog-block').checked;
+  notifSettings.minsBeforeBlock=parseInt(document.getElementById('inp-mins').value)||10;
+  scheduleAllNotifications();updateNotifUI();
+}
+function updateNotifUI(){
+  const on=notifSettings.enabled&&Notification.permission==='granted';
+  document.getElementById('perm-btn').textContent=on?'✓ Activo':'Activar';
+  document.getElementById('perm-btn').className='btn btn-'+(on?'green':'ai')+' btn-sm';
+  const ps=document.getElementById('notif-plan-status');
+  if(ps)ps.textContent=on&&notifSettings.blockReminder?`🔔 ${notifSettings.minsBeforeBlock}min antes`:'';
+  renderFixedAlarmsList();
+}
+function scheduleAllNotifications(){
+  notifTimers.forEach(t=>clearTimeout(t));notifTimers=[];
+  if(!notifSettings.enabled||Notification.permission!=='granted')return;
+  const now=new Date();
+  if(notifSettings.blockReminder){
+    (PLANS[dk(TODAY)]||[]).forEach(p=>{
+      if(!p.time||p.time==='—')return;
+      const startStr=p.time.split('–')[0]?.trim();if(!startStr)return;
+      const[hh,mm]=startStr.split(':').map(Number);
+      const bt=new Date(TODAY);bt.setHours(hh,mm,0,0);
+      const at=new Date(bt.getTime()-notifSettings.minsBeforeBlock*60000);
+      const diff=at-now;if(diff>0){const t=setTimeout(()=>fireNotification('Próximo bloque',`"${p.name}" en ${notifSettings.minsBeforeBlock}min`),diff);notifTimers.push(t);}
+    });
+  }
+  notifSettings.fixedAlarms.forEach(alarm=>{
+    const[hh,mm]=alarm.time.split(':').map(Number);
+    const at=new Date(now);at.setHours(hh,mm,0,0);
+    if(at<=now)at.setDate(at.getDate()+1);
+    const t=setTimeout(()=>fireNotification('⏰ Alarma',alarm.note||alarm.time),at-now);
+    notifTimers.push(t);
+  });
+}
+function addFixedAlarm(){
+  const time=document.getElementById('inp-alarm-time').value;
+  const note=document.getElementById('inp-alarm-note').value.trim();
+  if(!time){showToast('Selecciona una hora');return;}
+  notifSettings.fixedAlarms.push({id:'a'+Date.now(),time,note});
+  document.getElementById('inp-alarm-time').value='';
+  document.getElementById('inp-alarm-note').value='';
+  scheduleAllNotifications();renderFixedAlarmsList();
+  showToast(`Alarma agregada para las ${time}`);
+}
+function deleteFixedAlarm(id){notifSettings.fixedAlarms=notifSettings.fixedAlarms.filter(a=>a.id!==id);scheduleAllNotifications();renderFixedAlarmsList();}
+function renderFixedAlarmsList(){
+  const list=document.getElementById('fixed-alarms-list');if(!list)return;
+  if(!notifSettings.fixedAlarms.length){list.innerHTML=`<div style="font-size:12px;color:var(--text3);padding:6px 0;">Sin alarmas configuradas.</div>`;return;}
+  list.innerHTML=notifSettings.fixedAlarms.map(a=>`<div class="alarm-item"><span style="font-size:16px;">⏰</span><span style="font-size:13px;font-family:'DM Mono',monospace;flex:1;">${a.time}</span><span style="font-size:11px;color:var(--text3);flex:2;">${a.note||'Sin nota'}</span><button class="icon-btn del" onclick="deleteFixedAlarm('${a.id}')">✕</button></div>`).join('');
+}
+function testNotification(){if(Notification.permission!=='granted'){showToast('Activa primero los permisos');return;}fireNotification('TaskMind — Prueba','¡El sistema funciona correctamente!');}
+
+// ── AI ──
+function openAI(){document.getElementById('ai-panel').classList.add('open');}
+function closeAI(){document.getElementById('ai-panel').classList.remove('open');}
+function aiReplan(){openAI();sendChip('Reajusta el plan de hoy con time-blocking eficiente. Dame bloques en formato 09:00–10:30: Nombre','reaj');}
+
+function parseAIPlan(text){
+  const slots=[];const timeRe=/(\d{1,2}:\d{2})\s*[-–—a]\s*(\d{1,2}:\d{2})[:\s]+(.+)/;
+  text.split('\n').forEach(line=>{
+    const clean=line.replace(/^[-*•\d.]+\s*/,'').trim();
+    const m=clean.match(timeRe);
+    if(m){const name=m[3].trim().replace(/\*+/g,'');if(name.length>2){const cat=name.toLowerCase().includes('descanso')?'':name.toLowerCase().includes('ejercicio')||name.toLowerCase().includes('gym')?'personal':name.toLowerCase().includes('estud')||name.toLowerCase().includes('leer')||name.toLowerCase().includes('aws')?'estudio':'trabajo';slots.push({id:'ai'+nextPlanId++,time:`${m[1]}–${m[2]}`,name,cat});}}
+  });
+  return slots;
+}
+
+function showConfirmPlan(slots){
+  if(slots.length<2)return false;
+  pendingAIPlan=slots;
+  const planList=document.getElementById('confirm-plan-list');
+  planList.innerHTML=slots.map(s=>`<div class="confirm-slot"><div class="confirm-bar" style="background:${cc(s.cat)};"></div><span class="confirm-slot-time">${s.time}</span><span class="confirm-slot-name">${s.name}</span>${s.cat?`<span style="font-size:9px;padding:2px 6px;border-radius:4px;background:${cc(s.cat)}22;color:${cc(s.cat)};font-weight:600;">${s.cat}</span>`:''}</div>`).join('');
+  document.getElementById('confirm-overlay').classList.add('open');
+  return true;
+}
+function closeConfirm(){document.getElementById('confirm-overlay').classList.remove('open');pendingAIPlan=null;}
+async function applyAIPlan(){
+  if(!pendingAIPlan)return;
+  const key=dk(TODAY);
+  PLANS[key]=pendingAIPlan;
+  closeConfirm();renderPlanHoy();scheduleAllNotifications();
+  showToast('✦ Plan aplicado correctamente');
+  appendAIMsg('✓ Plan aplicado. Puedes arrastrarlo para reordenarlo manualmente.');
+  await replaceDayPlan(key,pendingAIPlan);
+}
+function appendAIMsg(text){const msgs=document.getElementById('ai-msgs');const d=document.createElement('div');d.className='msg msg-ai';d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;}
+
+async function callClaude(msg,type){
+  const msgs=document.getElementById('ai-msgs');
+  const ud=document.createElement('div');ud.className='msg msg-user';ud.textContent=msg;msgs.appendChild(ud);
+  const td=document.createElement('div');td.className='msg msg-ai msg-typing';td.textContent='Analizando y generando plan...';msgs.appendChild(td);
+  msgs.scrollTop=msgs.scrollHeight;
+  const pending=TASKS.filter(t=>!t.done);
+  const todayPlan=PLANS[dk(TODAY)]||[];
+  const taskList=pending.map(t=>`- "${t.name}" | ${t.cat} | prio:${t.prio} | dur:${t.duration||t.dur}${t.due_date?` | vence:${new Date(t.due_date).toLocaleDateString('es')}`:''}`).join('\n');
+  const planList=todayPlan.map(p=>`${p.time}: ${p.name}`).join('\n')||'Sin plan aún';
+  const isReplan=type==='plan'||type==='reaj';
+  const system=`Eres un experto en productividad en TaskMind. Usas GTD, Deep Work, time-blocking y Matriz de Eisenhower.\n\nPlan actual:\n${planList}\n\nTareas pendientes:\n${taskList||'Sin tareas'}\n\n${isReplan?'IMPORTANTE: Responde con un plan horario en formato:\n09:00–10:30: Nombre tarea\n10:30–11:00: Descanso\n(etc)\n\nLuego 2-3 líneas de razonamiento. Bloques de 25-90min, incluye descansos, prioriza alto impacto en horas pico.':''}\n\nResponde en español, conciso y práctico.`;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:700,system,messages:[{role:'user',content:msg}]})});
+    const data=await res.json();
+    const text=data.content?.[0]?.text||'Sin respuesta.';
+    td.className='msg msg-ai';td.textContent=text;
+    if(isReplan){const slots=parseAIPlan(text);if(slots.length>=2)setTimeout(()=>showConfirmPlan(slots),400);}
+  }catch(e){td.className='msg msg-ai';td.textContent='Error de conexión. Verifica tu API key.';}
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+function sendAI(){const inp=document.getElementById('ai-input');const msg=inp.value.trim();if(!msg)return;inp.value='';document.getElementById('ai-chips').style.display='none';callClaude(msg,'chat');}
+function sendChip(msg,type){document.getElementById('ai-chips').style.display='none';openAI();callClaude(msg,type||'chat');}
+
+// TOAST
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);}
+
+// ── SERVICE WORKER ──
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+
+// ── INIT ──
+async function init(){
+  const{data:{session}}=await sb.auth.getSession();
+  document.getElementById('loading').style.display='none';
+  if(session?.user){
+    currentUser=session.user;
+    const img=document.getElementById('user-img');
+    if(session.user.user_metadata?.avatar_url)img.src=session.user.user_metadata.avatar_url;
+    document.getElementById('app').style.display='flex';
+    document.getElementById('app').style.flexDirection='column';
+    await loadTasks();
+    await loadPlans();
+    updateBadges();
+  } else {
+    document.getElementById('login-screen').style.display='flex';
+  }
+
+  sb.auth.onAuthStateChange(async(event,session)=>{
+    if(event==='SIGNED_IN'&&session?.user){
+      currentUser=session.user;
+      document.getElementById('login-screen').style.display='none';
+      const img=document.getElementById('user-img');
+      if(session.user.user_metadata?.avatar_url)img.src=session.user.user_metadata.avatar_url;
+      document.getElementById('app').style.display='flex';
+      document.getElementById('app').style.flexDirection='column';
+      document.getElementById('loading').style.display='none';
+      await loadTasks();await loadPlans();updateBadges();
+    }
+  });
+}
+
+init();
+</script>
+</body>
+</html>
